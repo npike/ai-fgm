@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <!-- This meta tag is crucial for mobile-friendly scaling -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, shrink-to-fit=no" />
+    <title>Fairy Godmother Web Game</title>
+    <!-- Phaser 3 Game Library -->
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+
+    <!-- CSS is now embedded inside the HTML file -->
+    <style>
+        body {
+            background-color: #1e1e1e;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden; /* Prevents scrollbars on mobile */
+        }
+
+        h1 {
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+        }
+
+        #game-container {
+            border: 3px solid #fff;
+            border-radius: 10px;
+            overflow: hidden;
+            max-width: 100%;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+        }
+
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <h1>Fairy Godmother</h1>
+    <div id="game-container"></div>
+
+    <!-- JavaScript game logic is now embedded inside the HTML file -->
+    <script>
+        // A class to represent our main game scene
+        class GameScene extends Phaser.Scene {
+            constructor() {
+                super('GameScene');
+                this.player = null;
+                this.cursors = null;
+                this.map = null;
+                this.groundLayer = null;
+                this.wandActive = false;
+                this.copiedTileIndex = null;
+                this.coins = null;
+                this.key = null;
+                this.hasKey = false;
+                this.score = 0;
+                this.scoreText = null;
+                this.infoText = null;
+                this.mobileControls = {};
+            }
+
+            // Preload assets. All images are now embedded Data URIs.
+            preload() {
+                // Player (blue square)
+                this.load.image('player', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAIKADAAQAAAABAAAAIAAAAACshmLzAAAAAXNSR0IArs4c6QAAALdJREFUWEft1rsNgDAMBEGvYgE2YBv2YgOmYAd2YBvWqxJkCqH+0G5I/mK4v4gDkOBjYgJcAi4BAgI8Am4BAgJ8Am4BAgJ8Am4BAgL8Cdy6AnfC93cM7h9g/D+A8fuB3j8A3h8Af/8A3h8A/v4A3t8A/P0DeH8D8PcPGIO2t1ADd9u/AQoCPAJuAQICfAJuAQICfAJuAQICfAJuAQIC/AhceQG3wj91B32MMX8A4/cDyh9g/D+A8fuB3h8Af/8A3h8A/P0DeH8D8PcPGAP8A2b2B2/0DwzBAAAAAElFTkSuQmCC');
+                // Ground tile (brown square)
+                this.load.image('ground', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAIKADAAQAAAABAAAAIAAAAACshmLzAAAAAXNSR0IArs4c6QAAAOJJREFUWEft1ksKgDAMBGGr9LQUenEp9Ra69AYiQSUxJIvExvBf50i+CQcOkvoSAmwCTQEiAgwCRQEiAgwCRQEiAgwCRQEiAswC9uoCF8L/71zcP0D4fwDhzxf0/gH0/gH4/wPo/QH4/wH0/gD4fwP0/gH4/wPGsElb3YDd9m8gQECgKECkwECgKECEQEHgKECkwECgKECEQEHgKECkwECgKECkwMvAobtA7zR/3UHfwwx/APHPF5Q/QPh/AOHPF/T+Afz/AfT+APj/A/T+APj/A2PAH9/eB0r0sW3QAAAAAElFTkSuQmCC');
+                // Wall tile (grey square)
+                this.load.image('wall', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAIKADAAQAAAABAAAAIAAAAACshmLzAAAAAXNSR0IArs4c6QAAANhJREFUWEft1rENg0AMBEG3MApWYArmYApmYAomYAkmYAnuK5I0SRw7S+7L+w4cOPgRAWwCTgEiAgwCTgEiAgwCTgEiAgwCTgEiAswCdtsLd8L/71zcP0D4fwDhzxf0/gH0/gH4/wPo/QH4/wH0/gD4fwP0/gH4/wPGsEnd3YDd9m8gQECgE4CIQEHgJOASIChwhEBB4CTgEiAo8IRgQeAk4BIgKPCJQEHgJOASICjy5Au2FftoP+hhj/APHPF5Q/QPh/AOHPF/T+Afz/AfT+APj/A/T+APj/A2PAH6kHB301xJBrAAAAAElFTkSuQmCC');
+                // Ladder tile (yellow square)
+                this.load.image('ladder', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAIKADAAQAAAABAAAAIAAAAACshmLzAAAAAXNSR0IArs4c6QAAANpJREFUWEft10kKgDAMBEBr5tJBetlKetlKetkPIoE00khksmHww/sS/gkOnLh1CWATcAgQEWgScAgQEWgScAgQEWgScAgQEWAW8G5dwJf+f8/h/gHC/wMI/7yg9w+g9w+g9w+g9w+g9w+g9w+g9w+g9w8YQ6ft3UC3/VtAgIBOE4CIQJMASYAkwEggEmAJMAWICDwJmASICDwJmASICDxJaFfAnVz+dQd9jzP+AOLPF5Q/QPi/A8I/L+j9A/T+AfT+AfT+AfT+AfT+AWMAP4BKB0Z57yFqAAAAAElFTkSuQmCC');
+                // Coin (gold circle)
+                this.load.image('coin', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAIKADAAQAAAABAAAAIAAAAACshmLzAAAAAXNSR0IArs4c6QAAAWBJREFUWEfF10tOw0AMBdAl66QsYAWExAVwAawgISFHcAGuQMIBcAEcICTkAqwgtSBiRHGc/E6mNFEjlR7T+ezJ3/So2Cg7I98A8AUQEWgScAkQEWgScAkQEWgScAkQEWgScAkQEWgScAkQEWgScAkQEWgScAkQEWgScAkQEWgScAkQEWgScAkQEWgScAkQEWgS8b2Av8+u87j899v2+A4A1AJsA/APoD4A/gPj+D8D7h08AnAEQEWgScAkQEWgScAkQEWgScAkQEWgScAkQEWgScAkQEWgScAkQEWgScAkQEWgScAkQEWgScAkQEWgScAkQEWgS8F2Bv4v82oD/wB7AAGoFf0u+0gBIA3t9/gH4A4//fgF8B/L4B4v0nEBUA0QGgBkB8AogLABsAsgJAZQDWB+B9AV4A+P4/99+31v/++3//PQA0AJICoAFAD4B4AIABgC0AsADQCsD7ARwA+L4A8AFAfwD+D8D+AXwA/AW41wL3/A0M22pB0Aio/AAAAABJRU5ErkJggg==');
+                // Key (orange square)
+                this.load.image('key', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAIKADAAQAAAABAAAAIAAAAACshmLzAAAAAXNSR0IArs4c6QAAANxJREFUWEft1rsNgkAMRNE1sARWsAZrsAZrsAZrsAY7sARbUCxYkZyEdzD5l/cdeHDi1iaATcAlQECAG8AlQECAG8AlQECAG8AlQECAG8AlQECAG8C3dwPfhO/vGd4/wPh/AOOPF/T+Aej9A+j9A+j9A+j9A+j9A+j9A8aQ1s4NcLv9W4CAgDcAS4CAAN4ALgECAgRwCXAJEMAhwCVAAIcAlwABHAS4BAgI8OQW7gQ+l33sY4z5A4x/vKD8A8b/A4x/vKD3D6D3D6D3D6D3D6D3D6D3DxgD/ADQYwdcIcuQAAAAAElFTkSuQmCC');
+                // Door (purple square)
+                this.load.image('door', 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAIKADAAQAAAABAAAAIAAAAACshmLzAAAAAXNSR0IArs4c6QAAANxJREFUWEft1rsNgkAMRNE1sARWsAZrsAZrsAZrsAY7sARbUDxoQlYSu4PkX9534MGJW5sANgGXAAEBbgCXAAEBbgCXAAEBbgCXAAEBbgCXAAEBbgDf3g28Eb6/Z3j/AOP/AcY/XtD7B6D3D6D3D6D3D6D3D6D3D6D3DxjD2js3wO32bwECAgJ4A7gECQgI4ALgEiAQIIDDgEuAAA4BLgECCAS4BAgIEODJLdwJXC772McY8wcY/3hB+QeM/weM/7yg9w+g9w+g9w+g9w+g9w+g9w8YA/wAOBkHfO2Pz/cAAAAASUVORK5CYII=');
+            }
+
+            // Create game objects and set up the scene
+            create() {
+                // --- 1. LEVEL SETUP ---
+                this.map = this.make.tilemap({ tileWidth: 32, tileHeight: 32, width: 25, height: 20 });
+                
+                // Add tilesets. Order matters: 1=ground, 2=wall, 3=ladder, 4=door.
+                const tiles = this.map.addTilesetImage('ground');
+                this.map.addTilesetImage('wall');
+                this.map.addTilesetImage('ladder');
+                this.map.addTilesetImage('door');
+
+                this.groundLayer = this.map.createBlankLayer('Ground', tiles, 0, 0);
+
+                // Define level layout: -1=empty, 0=ground, 1=wall, 2=ladder, 3=door
+                const levelData = [
+                    [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1, 3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],
+                    [ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                    [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],
+                    [-1,-1,-1,-1, 1, 1, 1, 1,-1,-1,-1,-1, 1, 1, 1, 1, 1, 1, 1,-1,-1,-1,-1,-1,-1],
+                    [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],
+                    [-1,-1,-1,-1,-1,-1,-1,-1,-1, 1, 1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],
+                    [-1,-1,-1, 1,-1,-1,-1,-1,-1, 2,-1,-1,-1,-1,-1, 1, 1,-1,-1,-1,-1,-1,-1,-1,-1],
+                    [-1,-1,-1,-1,-1,-1,-1,-1,-1, 2,-1,-1,-1,-1,-1,-1,-1,-1,-1, 1, 1, 1, 1, 1,-1],
+                    [-1,-1,-1,-1,-1, 1, 1,-1,-1, 2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],
+                    [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],
+                    [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1, 1, 1, 1,-1,-1,-1,-1,-1, 1, 1, 1, 1,-1],
+                    [-1,-1,-1,-1,-1,-1,-1, 1, 1, 1, 1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],
+                    [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],
+                    [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],
+                    [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                    [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                    [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+                ];
+                
+                // Phaser uses tile indices starting from 1. So 0 becomes 1, 1 becomes 2 etc.
+                const levelDataShifted = levelData.map(row => row.map(tile => tile + 1));
+                this.groundLayer.putTilesAt(levelDataShifted, 0, 0);
+
+                // --- 2. PHYSICS ---
+                this.groundLayer.setCollisionByExclusion([-1, 3]); // Collide with everything except empty space and ladders
+
+                // --- 3. PLAYER ---
+                this.player = this.physics.add.sprite(100, 450, 'player');
+                this.player.setCollideWorldBounds(true);
+                this.physics.add.collider(this.player, this.groundLayer);
+
+                // --- 4. ITEMS ---
+                this.coins = this.physics.add.staticGroup();
+                this.coins.create(200, 300, 'coin');
+                this.coins.create(400, 200, 'coin');
+                this.coins.create(600, 400, 'coin');
+                this.physics.add.overlap(this.player, this.coins, this.collectCoin, null, this);
+                
+                this.key = this.physics.add.staticSprite(750, 100, 'key');
+                this.physics.add.overlap(this.player, this.key, this.collectKey, null, this);
+
+                // --- 5. CONTROLS ---
+                this.cursors = this.input.keyboard.createCursorKeys();
+                this.createMobileControls();
+
+                // --- 6. UI ---
+                const uiStyle = { fontSize: '24px', fill: '#fff', fontStyle: 'bold', stroke: '#000', strokeThickness: 4 };
+                this.scoreText = this.add.text(16, 16, 'Coins: 0', uiStyle).setScrollFactor(0);
+                this.infoText = this.add.text(this.cameras.main.width / 2, 16, 'Wand: Inactive', uiStyle).setOrigin(0.5, 0).setScrollFactor(0);
+
+                // --- 7. WAND MECHANIC ---
+                this.input.on('pointerdown', this.handleWand, this);
+            }
+
+            // Main game loop, called on every frame
+            update() {
+                const onLadder = this.isOnLadder();
+                
+                if (onLadder) {
+                    this.player.body.setAllowGravity(false);
+                    this.player.setVelocityY(0);
+                    if (this.cursors.up.isDown || this.mobileControls.up.isDown) {
+                        this.player.setVelocityY(-200);
+                    } else if (this.cursors.down.isDown || this.mobileControls.down.isDown) {
+                        this.player.setVelocityY(200);
+                    }
+                } else {
+                    this.player.body.setAllowGravity(true);
+                }
+
+                if (this.cursors.left.isDown || this.mobileControls.left.isDown) {
+                    this.player.setVelocityX(-200);
+                } else if (this.cursors.right.isDown || this.mobileControls.right.isDown) {
+                    this.player.setVelocityX(200);
+                } else {
+                    this.player.setVelocityX(0);
+                }
+                
+                if ((this.cursors.up.isDown || this.mobileControls.up.isDown) && this.player.body.onFloor() && !onLadder) {
+                    this.player.setVelocityY(-350);
+                }
+            }
+            
+            // Custom functions for game logic
+            collectCoin(player, coin) {
+                coin.disableBody(true, true);
+                this.score++;
+                this.scoreText.setText('Coins: ' + this.score);
+            }
+            
+            collectKey(player, key) {
+                key.disableBody(true, true);
+                this.hasKey = true;
+                this.infoText.setText('You got the key!');
+                this.time.delayedCall(2000, () => { if (!this.wandActive) this.infoText.setText('Wand: Inactive'); });
+            }
+            
+            isOnLadder() {
+                const tile = this.groundLayer.getTileAtWorldXY(this.player.x, this.player.y);
+                return tile && tile.index === 3; // Ladder is index 3
+            }
+
+            handleWand(pointer) {
+                // Ignore taps on the mobile control buttons
+                if (pointer.x < 250 && pointer.y > this.cameras.main.height - 150) {
+                    return;
+                }
+
+                const worldPoint = pointer.positionToCamera(this.cameras.main);
+                const targetTile = this.map.getTileAtWorldXY(worldPoint.x, worldPoint.y);
+
+                if (!targetTile) return;
+
+                // If wand is not active, COPY the tile
+                if (!this.wandActive) {
+                    // Can only copy ground, walls, or ladders (indices 1, 2, 3)
+                    if ([1, 2, 3].includes(targetTile.index)) {
+                        this.copiedTileIndex = targetTile.index;
+                        this.wandActive = true;
+                        this.infoText.setText('Wand: Copied!');
+                    }
+                } 
+                // If wand is active, PASTE the tile
+                else {
+                    // Can't replace the door (index 4) or empty space (-1)
+                    if (targetTile.index !== 4 && targetTile.index !== -1) {
+                         const newTile = this.map.putTileByIndex(this.copiedTileIndex, targetTile.x, targetTile.y);
+                         // After pasting, update collision based on the new tile type
+                         newTile.setCollision(newTile.index === 1 || newTile.index === 2);
+                    }
+                    // Reset wand
+                    this.copiedTileIndex = null;
+                    this.wandActive = false;
+                    this.infoText.setText('Wand: Inactive');
+                }
+                
+                // Logic for winning the game
+                if(targetTile.index === 4 && this.hasKey) {
+                    this.infoText.setText('You Win!');
+                    this.scene.pause();
+                } else if (targetTile.index === 4 && !this.hasKey) {
+                    this.infoText.setText('You need the key!');
+                    this.time.delayedCall(2000, () => { if (!this.wandActive) this.infoText.setText('Wand: Inactive'); });
+                }
+            }
+            
+            createMobileControls() {
+                const controlSize = 64;
+                const controlPadding = 20;
+                const controlY = this.cameras.main.height - controlSize - controlPadding;
+                
+                const leftButton = this.add.circle(controlPadding + controlSize / 2, controlY, controlSize/2, 0xffffff, 0.4).setScrollFactor(0);
+                const rightButton = this.add.circle(controlPadding * 3 + controlSize * 1.5, controlY, controlSize/2, 0xffffff, 0.4).setScrollFactor(0);
+                const upButton = this.add.circle(this.cameras.main.width - controlPadding - controlSize/2, controlY, controlSize/2, 0xffffff, 0.4).setScrollFactor(0);
+                
+                const textStyle = {fontSize: '32px', fill: '#000'};
+                this.add.text(leftButton.x, leftButton.y, '◀', textStyle).setOrigin(0.5).setScrollFactor(0);
+                this.add.text(rightButton.x, rightButton.y, '▶', textStyle).setOrigin(0.5).setScrollFactor(0);
+                this.add.text(upButton.x, upButton.y, '▲', textStyle).setOrigin(0.5).setScrollFactor(0);
+
+                this.mobileControls = { left: { isDown: false }, right: { isDown: false }, up: { isDown: false }, down: { isDown: false } }; // 'down' for ladders
+                
+                this.makeButtonInteractive(leftButton, 'left');
+                this.makeButtonInteractive(rightButton, 'right');
+                this.makeButtonInteractive(upButton, 'up');
+            }
+            
+            makeButtonInteractive(button, direction) {
+                button.setInteractive();
+                button.on('pointerdown', () => { this.mobileControls[direction].isDown = true; });
+                button.on('pointerup', () => { this.mobileControls[direction].isDown = false; });
+                button.on('pointerout', () => { this.mobileControls[direction].isDown = false; });
+            }
+        }
+
+        // Phaser Game Configuration
+        const config = {
+            type: Phaser.AUTO,
+            width: 800,
+            height: 544, // Adjusted height to better fit the tilemap
+            parent: 'game-container',
+            physics: {
+                default: 'arcade',
+                arcade: {
+                    gravity: { y: 400 },
+                    debug: false 
+                }
+            },
+            scene: [GameScene]
+        };
+
+        // Create a new Phaser game instance
+        const game = new Phaser.Game(config);
+    </script>
+</body>
+</html>
